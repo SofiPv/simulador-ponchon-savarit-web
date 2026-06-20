@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador Ponchon-Savarit</title>
+  <link rel="stylesheet" href="styles.css" />
+
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [["\\(", "\\)"]],
+        displayMath: [["\\[", "\\]"]]
+      },
+      svg: { fontCache: "global" }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <p class="eyebrow">Operaciones de transferencia de masa</p>
+    <h1>Simulador Ponchon-Savarit</h1>
+    <p>
+      Herramienta didáctica para visualizar el método Ponchon-Savarit en destilación binaria,
+      usando diagramas entalpía-composición, puntos de diferencia y construcción gráfica de etapas.
+    </p>
+  </header>
+
+  <main class="layout">
+    <aside class="card controls-panel">
+      <h2>Parámetros</h2>
+
+      <section class="calculator-card">
+        <p class="mini-label">Entrada rápida tipo calculadora</p>
+        <label>
+          Escribe o pega parámetros
+          <textarea id="commandInput" rows="4" spellcheck="false">xD=0.92; xB=0.08; zF=0.45; alpha=2.4; R=2.2; QD=155; QW=-55; stages=12</textarea>
+        </label>
+        <div class="mini-actions">
+          <button id="parseCommandBtn" type="button" class="secondary">Aplicar entrada</button>
+          <button id="exampleCommandBtn" type="button" class="secondary">Ejemplo</button>
+        </div>
+      </section>
+
+      <label>
+        xD · composición del destilado
+        <input id="xDInput" type="number" min="0.01" max="0.99" step="0.01" value="0.92" />
+      </label>
+
+      <label>
+        xB · composición de fondos
+        <input id="xBInput" type="number" min="0.001" max="0.9" step="0.01" value="0.08" />
+      </label>
+
+      <label>
+        zF · composición de alimentación
+        <input id="zFInput" type="number" min="0.01" max="0.99" step="0.01" value="0.45" />
+      </label>
+
+      <label>
+        α · volatilidad relativa
+        <input id="alphaInput" type="number" min="1.1" step="0.1" value="2.4" />
+      </label>
+
+      <label>
+        R · relación externa de reflujo
+        <input id="refluxInput" type="number" min="0.1" step="0.1" value="2.2" />
+      </label>
+
+      <label>
+        QD' · punto de diferencia superior
+        <input id="qDInput" type="number" step="5" value="155" />
+      </label>
+
+      <label>
+        QW' · punto de diferencia inferior
+        <input id="qWInput" type="number" step="5" value="-55" />
+      </label>
+
+      <label>
+        Etapas máximas a construir
+        <input id="maxStagesInput" type="number" min="3" max="30" step="1" value="12" />
+      </label>
+
+      <div class="check-row">
+        <label>
+          <input id="showTieLinesInput" type="checkbox" checked />
+          Mostrar líneas de amarre
+        </label>
+
+        <label>
+          <input id="showConstructionInput" type="checkbox" checked />
+          Mostrar construcción de etapas
+        </label>
+      </div>
+
+      <div class="button-grid">
+        <button id="simulateBtn" type="button">Simular</button>
+        <button id="presetBtn" class="secondary" type="button">Cargar ejemplo</button>
+        <button id="downloadBtn" class="secondary" type="button">Descargar resumen</button>
+      </div>
+
+      <section class="info-box">
+        <h3>Balance global</h3>
+        <div class="math-box">
+          \[
+            F=D+W
+          \]
+          \[
+            Fz_F=Dx_D+Wx_W
+          \]
+        </div>
+      </section>
+
+      <section class="info-box">
+        <h3>Resultados</h3>
+        <ul id="resultList"></ul>
+      </section>
+    </aside>
+
+    <section class="card diagram-card">
+      <canvas id="diagramCanvas" width="1100" height="760" aria-label="Diagrama entalpía-composición"></canvas>
+    </section>
+
+    <section class="card theory-card">
+      <div class="section-header">
+        <div>
+          <p class="section-label">Método</p>
+          <h2>Lectura rápida</h2>
+        </div>
+      </div>
+
+      <div class="theory-grid">
+        <article>
+          <h3>Por qué Ponchon-Savarit</h3>
+          <p>
+            El método considera balances de materia y energía. Por eso se usa cuando la entalpía cambia de forma importante con la composición.
+          </p>
+        </article>
+
+        <article>
+          <h3>Punto V'</h3>
+          <p>
+            Es un punto ficticio de la sección de rectificación. Se ubica sobre la composición del destilado y ayuda a trazar la construcción gráfica superior.
+          </p>
+        </article>
+
+        <article>
+          <h3>Punto M'</h3>
+          <p>
+            Es un punto ficticio de la sección de agotamiento. Se ubica sobre la composición del producto de fondos y ayuda a construir etapas inferiores.
+          </p>
+        </article>
+
+        <article>
+          <h3>Línea de alimentación</h3>
+          <p>
+            La línea que une M', F y V' conecta las dos secciones de la columna y marca el cambio entre rectificación y agotamiento.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="card balances-card">
+      <div class="section-header">
+        <div>
+          <p class="section-label">Balances y ecuaciones</p>
+          <h2>Relaciones usadas en el simulador</h2>
+        </div>
+      </div>
+
+      <div class="equation-grid">
+        <article>
+          <h3>Rectificación</h3>
+          <div class="math-box">
+            \[
+              G_{n+1}=L_n+D
+            \]
+            \[
+              G_{n+1}y_{n+1}=L_nx_n+Dx_D
+            \]
+          </div>
+        </article>
+
+        <article>
+          <h3>Agotamiento</h3>
+          <div class="math-box">
+            \[
+              \bar L_m=\bar G_{m+1}+W
+            \]
+            \[
+              \bar L_mx_m=\bar G_{m+1}y_{m+1}+Wx_W
+            \]
+          </div>
+        </article>
+
+        <article>
+          <h3>Colinealidad</h3>
+          <div class="math-box">
+            \[
+              M' \;-\; F \;-\; V'
+            \]
+            \[
+              F \text{ se interpreta como mezcla de } M' \text{ y } V'
+            \]
+          </div>
+        </article>
+      </div>
+    </section>
+
+
+    <section class="card solver-card">
+      <div class="section-header">
+        <div>
+          <p class="section-label">Solución paso a paso</p>
+          <h2>Calculadora guiada Ponchon-Savarit</h2>
+        </div>
+        <div class="solver-actions">
+          <button id="prevStepBtn" type="button" class="secondary compact">Paso anterior</button>
+          <button id="nextStepBtn" type="button" class="secondary compact">Paso siguiente</button>
+          <button id="copyStepsBtn" type="button" class="secondary compact">Copiar pasos</button>
+        </div>
+      </div>
+
+      <div class="solver-layout">
+        <aside class="step-index" id="stepIndex"></aside>
+        <article class="step-detail" id="stepDetail"></article>
+      </div>
+
+      <div class="solver-grid" id="solverSteps"></div>
+    </section>
+
+    <section class="card diagnostics-card">
+      <div class="section-header">
+        <div>
+          <p class="section-label">Diagnóstico</p>
+          <h2>Validación automática del cálculo</h2>
+        </div>
+      </div>
+      <div id="diagnosticsList" class="diagnostics-list"></div>
+    </section>
+
+    <section class="card table-card">
+      <div class="section-header">
+        <div>
+          <p class="section-label">Etapas</p>
+          <h2>Tabla de construcción gráfica</h2>
+        </div>
+        <button id="copyTableBtn" class="secondary compact" type="button">Copiar tabla</button>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Etapa</th>
+              <th>Sección</th>
+              <th>x líquido</th>
+              <th>H líquido</th>
+              <th>y vapor</th>
+              <th>H vapor</th>
+            </tr>
+          </thead>
+          <tbody id="stagesTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Proyecto de portafolio desarrollado con HTML, CSS, JavaScript, Canvas y MathJax.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
